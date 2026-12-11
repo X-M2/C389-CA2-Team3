@@ -1,0 +1,224 @@
+{
+  "name": "Daily Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 23,
+              "triggerAtMinute": 55
+            }
+          ]
+        }
+      },
+      "id": "63da1f65-f2f3-42a3-a24a-27e62343a9a2",
+      "name": "Every Day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        432
+      ],
+      "notes": "Runs once a day at 23:55 Singapore time. Not midnight: at 00:00 the day (and on the 1st, the month) has nothing logged yet."
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "w20G2qRIM8iXea7N",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/w20G2qRIM8iXea7N"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "month": "={{ $now.setZone('Asia/Singapore').toFormat('yyyy-MM') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "8b3993f3-cd6e-4018-8c16-08aa37ce4013",
+      "name": "Get the Month Summary",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        432
+      ],
+      "notes": "Set the Workflow ID to the team Analyst, By ID, then refill: month = {{ $now.setZone('Asia/Singapore').toFormat('yyyy-MM') }}, category empty."
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bPSWjzHv1lTlU653UDPoLfQTacv1zYiM1BdfytYZSn0",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker (25036901)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bPSWjzHv1lTlU653UDPoLfQTacv1zYiM1BdfytYZSn0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1501083254,
+          "mode": "list",
+          "cachedResultName": "agent_log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bPSWjzHv1lTlU653UDPoLfQTacv1zYiM1BdfytYZSn0/edit#gid=1501083254"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.setZone('Asia/Singapore').toISO() }}",
+            "session_id": "daily-digest",
+            "user_message": "=summary for {{ $json.month }}",
+            "tool_called": "summarise_spending",
+            "status": "=total {{ $json.total }} {{ $json.currency }}, {{ $json.duplicates_skipped }} duplicates and {{ $json.invalid_amounts_skipped }} invalid amounts skipped"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_message",
+              "displayName": "user_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tool_called",
+              "displayName": "tool_called",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "latency_ms",
+              "displayName": "latency_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "24534919-3f04-4103-85c3-d662de8bde42",
+      "name": "Write the Digest Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        512,
+        432
+      ],
+      "notes": "Pick your Google Sheets credential and the team spreadsheet; the tab is agent_log."
+    },
+    {
+      "parameters": {
+        "content": "## YOUR TURN, Activity 5: the daily digest\n\nThis workflow writes one summary row into agent_log every day with no person involved. A trigger that is a clock. It calls the Analyst exactly as the Coach does, so the Analyst itself does not change.\n\n1. Every Day: set the hour it runs. Leave the interval on Days. The Sheets quota belongs to the OAuth client and is shared by the whole class, so a schedule every minute exhausts it for all thirty accounts\n2. Get the Month Summary: set the Workflow ID to the Analyst, By ID, as on the Coach. The import empties the input fields, so refill them\n3. Write the Digest Row: pick the spreadsheet, then decide what goes in each agent_log column for a summary row\n\nGet the Month Summary, inputs:\nmonth: {{ $now.setZone('Asia/Singapore').toFormat('yyyy-MM') }}\ncategory: leave empty\n\nClick Execute workflow once to run it by hand, and check the new row in agent_log. Then publish it: a schedule only fires on a published workflow.",
+        "height": 356,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        96,
+        0
+      ],
+      "id": "9b887748-f4f3-45ad-98c1-6ce9bd12491a",
+      "name": "Note cbcfc16b"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Day": {
+      "main": [
+        [
+          {
+            "node": "Get the Month Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the Month Summary": {
+      "main": [
+        [
+          {
+            "node": "Write the Digest Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Singapore"
+  },
+  "nodeGroups": [],
+  "tags": [],
+  "active": false
+}
