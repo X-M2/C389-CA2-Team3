@@ -247,7 +247,7 @@ Cold response time: [x] s · Warm response time: [x] s
 | Kieron | Notes (S5) |
 | Ge YouYou | Logger |
 | Rainie | Analyst |
-| Shyne | Coach |
+| Lee Shaine | Coach |
 | Gan Zhen Kang | Daily Digest, Delete and Chat Page |
 
 Republic Polytechnic · School of Infocomm
