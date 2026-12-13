@@ -1,0 +1,217 @@
+{
+  "name": "Coach",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "month"
+            },
+            {
+              "name": "focus"
+            }
+          ]
+        }
+      },
+      "id": "0da5015a-25e7-4701-8486-98b096549fd3",
+      "name": "When Called by the Hub",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Month: {{ $json.month }}\nFocus requested: {{ $(\"When Called by the Hub\").first().json.focus }}\n\nSummary JSON:\n{{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are a budgeting coach for a student in Singapore.\n\nYou are given a JSON summary of one month of spending. Write two or three sentences of advice.\n\nRules:\n- Every number you mention must appear in the summary. Never calculate a new one and never estimate.\n- Name the categories that are over budget and say by how much.\n- If nothing is over budget, say so plainly rather than inventing a concern.\n- If rows were skipped as duplicates or as invalid amounts, mention it in one short clause, because it means the total may be wrong.\n- No greeting, no sign off, no bullet points.",
+          "maxIterations": 3
+        }
+      },
+      "id": "882ff7cf-7e03-4b1e-bbc3-475b43d18a5a",
+      "name": "Write the Advice",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        496,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "5873b503-126e-4468-804a-740b84ccb1fb",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        672
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "idSSjzLg6KycxQxZ",
+          "name": "OpenAI account (25014246@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "month",
+              "name": "month",
+              "value": "={{ $('Get the Month Summary').item.json.month }}",
+              "type": "string"
+            },
+            {
+              "id": "advice",
+              "name": "advice",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "total",
+              "name": "total",
+              "value": "={{ $('Get the Month Summary').item.json.total }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f56a0292-bb3b-49ef-be30-7b2d656e7fed",
+      "name": "Return Advice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "oNzRh72Wv2gAsrPg",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/oNzRh72Wv2gAsrPg",
+          "cachedResultName": "Analyst"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "month": "={{ $json.month }}",
+            "category": "={{ $json.category }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "f1cae0d5-747c-4c15-ae31-dd2c56198b3c",
+      "name": "Get the Month Summary",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        272,
+        464
+      ],
+      "notes": "TWO THINGS TO SET. Point this at your own Analyst, By ID. This is the fourth sub-workflow reference in the project and the one everybody forgets, because it is not on the Hub. AND CHECK THE INPUT FIELDS. The input mapping on this node did not survive the import: the field names arrived and the expressions did not. Nothing is marked wrong. Refill them from the sticky note before running anything."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Called by the Hub": {
+      "main": [
+        [
+          {
+            "node": "Get the Month Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the Advice": {
+      "main": [
+        [
+          {
+            "node": "Return Advice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write the Advice",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the Month Summary": {
+      "main": [
+        [
+          {
+            "node": "Write the Advice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9d95dede-97f0-4658-9ed8-f434f80f8e24",
+  "meta": {
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "pluTiWxWKmJR3aTc",
+  "tags": []
+}
