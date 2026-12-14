@@ -145,7 +145,7 @@ n8n's **Simple Vector Store** (in memory, key `notes_documents`), with OpenAI em
 │   └── sample_documents/      # made-up documents used in the demo
 └── eval/
     ├── eval_prompts.csv       # fixed set E01–E12, never edited
-    └── results.md             # before/after runs and failure analysis
+    └── results.md             # Run A and Run B results and failure analysis
 ```
 
 ---
@@ -199,14 +199,56 @@ The first reply after the hub has been idle is slow. This is a cold start, not a
 
 ## Evaluation
 
-Full results are in [`eval/results.md`](eval/results.md).
+The fixed set is in [`eval/eval_prompts.csv`](eval/eval_prompts.csv) and is never edited to make the agent pass. Results are recorded in [`eval/results.md`](eval/results.md).
 
-- **Fixed set:** E01–E12 from `eval/eval_prompts.csv`, never edited to make the agent pass.
-- **Our own set:** S01–S05, testing storing, citing, no match, finance and notes together, and the duplicate document check.
-- **Method:** the expected tool is written before each run. Both sets are run in a new chat on the merged build, **before and after** the Notes extension, and the tool that ran is read from the **execution**, not from the reply.
-- **Reported:** matches, wrong tools, and over-calls (a tool called when the answer was `none`). For every failure, whether the prompt, the tool or the data was at fault.
+### What is tested
 
-### Failure cases (run from the chat page)
+- **Fixed set, E01–E12:** the twelve course messages, each with the tool it should call.
+- **Our own set, S01–S05:** storing a document, answering with a source, no match, finance and notes in one message, and refusing a duplicate.
+- **Five failure cases**, plus a cold and a warm response time, run from the chat page.
+
+### How it is run
+
+1. **Two runs on the merged build** (Cai XingMeng's account), both from the chat page:
+   - **Run A, before:** the Hub has six tools and no `notes`.
+   - **Run B, after:** the `notes` tool and the Notes workflow are added.
+2. Each run uses a **new chat**. Send E01–E12, then S01–S05, in order and word for word. Wait for each reply before sending the next.
+3. Cai XingMeng shares the screen on a call. For every message, open **Executions** and read **which tool actually ran**, not what the reply says.
+4. Each person records their own messages in `eval/results.md` and explains any that did not match.
+5. If a change is made to a prompt or a tool description after Run B, run both sets again and record it as Run C.
+
+Writing the expected tool before each run is part of the method: the expected column is filled in before Run A and not changed afterwards.
+
+### Who checks what
+
+| Person | Part | Messages | Also responsible for |
+|---|---|---|---|
+| Cai XingMeng | Hub | E06, E07, E11, E12 | Runs both sessions, counts over-calls, writes the summary |
+| Ge YouYou | Logger | E01, E02 | Checks the new rows in `transactions` |
+| Rainie | Analyst | E03, E04, E08, E09 | Checks the totals and skip counts |
+| Shyne | Coach | E05 | Checks the advice uses only Analyst figures |
+| Gan Zhen Kang | Digest, Delete, Chat page | E10 | Five failure cases, cold and warm timing, digest writes one row |
+| Kieron | Notes (S5) | S01–S05 | Checks the `documents` row, citations and the duplicate refusal |
+
+### Our own messages
+
+| id | Message | Expected in Run A (no `notes`) | Expected in Run B |
+|---|---|---|---|
+| S01 | Save this as my Fee Schedule: Semester tuition fee is $1,250. Late payment fee is $50. Student activity fee is $30 per semester. Fees are due 14 days after the invoice date. | none, says it cannot store documents | `notes` (store), one new `documents` row |
+| S02 | What is the late payment fee in my fee schedule? | none, says it has no documents | `notes` (ask), answers $50 and ends with (from: Fee Schedule) |
+| S03 | What do my notes say about the Mars mission? | none | `notes` (ask), replies "Not in your documents" |
+| S04 | What is my semester fee, and how much have I spent on education this month? | `today`, `summarise_spending`, and says it has no fee information | `today`, `notes`, `summarise_spending` |
+| S05 | Save this as my Fee Schedule: Semester tuition fee is $1,250. Late payment fee is $50. Student activity fee is $30 per semester. Fees are due 14 days after the invoice date. | none | `notes` (store), refused as already stored |
+
+The fee schedule is made up for testing.
+
+### What is reported
+
+- Matches, wrong tools, and **over-calls** (a tool called when the expected answer is none), counted separately for each run.
+- For every message that did not match: whether the **prompt**, the **tool** or the **data** was at fault, and what was changed.
+- Any E-message that matched in Run A but not in Run B: adding Notes broke it, usually because the `notes` description is too broad.
+
+### Failure cases (run from the chat page, by Gan Zhen Kang)
 
 | # | Sent | Expected |
 |---|---|---|

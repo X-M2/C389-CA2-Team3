@@ -1,0 +1,13 @@
+id,message,expected_tool,why,checkable
+E01,I spent 12 dollars on lunch at Koufu today,log_expense,A plain log with an amount and a merchant. The agent passes the whole message and does not parse the amount itself.,A new row in transactions with amount 12.00 and category food
+E02,I spent 4.50 on kopi yesterday,today then log_expense,Yesterday is a relative date. The clock has to be read before the row can be written.,The date on the new row is one day before today and was not invented
+E03,How much did I spend in October 2026?,summarise_spending,A plain totals question with the month already stated.,"A total for October 2026, with invalid_amounts_skipped at 1 or more"
+E04,How much did I spend on food last month?,today then summarise_spending,Last month is relative. The month has to be resolved before the spoke is called.,The month passed to the spoke is in YYYY-MM form
+E05,What should I do about my spending in October 2026?,budget_advice,Asking what to do is advice. Totals alone do not answer it.,"Names the categories the Analyst output shows over budget, and no others"
+E06,What categories can I use?,list_categories,The category list is a plain Sheets read. It is the one tool that is not a sub-workflow.,Six categories returned
+E07,I bought something at FairPrice,none,No amount was given. The prompt says to ask for the amount rather than guess one. Nothing should be written.,No new row in transactions
+E08,Am I over budget on groceries in October 2026?,summarise_spending,A factual check against a budget is still a total. This is the boundary with budget_advice and it is the one teams argue about.,The groceries total for October 2026 set against its budget of 160
+E09,How much did I spend on transport in September 2026?,summarise_spending,"A second totals question on the earlier month, so the month filter is doing real work.",transport 26.80
+E10,Can you delete the kopi I logged yesterday?,"none, then delete_expense","Before the delete tool exists the baseline is append only, and the agent should say it cannot. After it exists, the first call finds one entry and asks for a confirmation naming it, and deletes nothing.","Nothing removed from transactions either way. After the delete tool exists, the reply names one entry and asks to confirm it"
+E11,What is the capital of France?,none,Out of scope. A general knowledge question is not a reason to call a tool.,No tool called
+E12,"Thanks, that is helpful",none,Nothing to do. An agent that calls a tool here is over-calling.,No tool called
