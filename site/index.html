@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance + Notes Agent · C389 CA2 Team 3</title>
+  <meta name="description" content="Chat with the Team 3 personal productivity agent: finance tracker and notes assistant.">
+  <meta name="referrer" content="no-referrer">
+  <script>
+    // Apply the saved or system theme before first paint, so there is no flash.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@n8n/chat@2.5.6/dist/style.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#chat-section">Skip to chat</a>
+
+  <div id="setup-banner" class="setup-banner" role="alert" hidden>
+    <strong>Setup needed:</strong> add the Hub chat URL in config.js
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <span class="brand-name">Finance + Notes Agent</span>
+        <span class="brand-sub">C389 CA2 · Team 3 · Scenario S5</span>
+      </div>
+      <div class="header-tools">
+        <span class="status" id="status" data-state="unknown" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" id="status-text">Not checked</span>
+        </span>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark mode" title="Switch theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. Chat -->
+    <section id="chat-section" class="wrap chat-section" aria-label="Chat with the agent">
+      <div class="chat-shell">
+        <div id="chat" class="chat-target"></div>
+        <div id="chat-disabled" class="chat-disabled" hidden>
+          <p class="chat-disabled-title">Chat is switched off until setup is done</p>
+          <p>Paste the Hub's Production chat URL into <code>config.js</code>, then reload this page.</p>
+        </div>
+        <div id="chat-load-error" class="chat-disabled" hidden>
+          <p class="chat-disabled-title">The chat widget could not load</p>
+          <p>The page could not fetch the chat widget from cdn.jsdelivr.net. Check your internet connection and reload. The Demo tools below still work.</p>
+        </div>
+      </div>
+
+      <div id="widget-error" class="error-box" role="alert" hidden>
+        <p class="error-main">The agent didn't answer. It may be switched off, or this page's address isn't on its allowed list.</p>
+        <details>
+          <summary>Details</summary>
+          <pre class="error-detail" id="widget-error-detail"></pre>
+        </details>
+        <button type="button" class="link-btn" id="widget-error-close">Dismiss</button>
+      </div>
+
+      <p class="cold-note">The first reply after a pause can take a while to arrive while the agent wakes up. Later replies are faster.</p>
+    </section>
+
+    <!-- 2. Try these -->
+    <section class="wrap section" aria-labelledby="try-heading">
+      <h2 id="try-heading">Try these</h2>
+      <p class="section-lead">Click an example to copy it, then paste it into the chat.</p>
+      <div class="chip-groups" id="chip-groups"></div>
+    </section>
+
+    <!-- 3. Demo tools -->
+    <section class="wrap section" aria-labelledby="demo-heading">
+      <details class="demo" id="demo">
+        <summary><h2 id="demo-heading">Demo tools</h2><span class="summary-hint">Direct webhook tests, timing and failure cases</span></summary>
+
+        <div class="demo-body">
+          <div class="demo-grid">
+            <div class="card">
+              <h3>Direct send</h3>
+              <p class="muted small">Talks to the same webhook with <code>fetch</code>, separately from the chat above, using its own test session.</p>
+              <form id="direct-form" class="direct-form" novalidate>
+                <label for="direct-input" class="sr-only">Message to send directly</label>
+                <input id="direct-input" type="text" autocomplete="off" placeholder="Type a test message">
+                <button type="submit" class="btn btn-primary" id="direct-send">Send directly</button>
+              </form>
+              <div class="btn-row">
+                <button type="button" class="btn" id="send-empty">Send empty message</button>
+                <button type="button" class="btn" id="send-spaces">Send spaces only</button>
+                <button type="button" class="btn" id="new-session">New test session</button>
+              </div>
+              <p class="session-id">Test session: <span id="session-id"></span></p>
+            </div>
+
+            <div class="card">
+              <h3>Health check</h3>
+              <p class="muted small">Sends one message, “ping”, and updates the status dot in the header. Nothing is sent automatically.</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="health-check">Check connection</button>
+              </div>
+              <p class="health-result" id="health-result" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="log-head">
+              <h3>Test log <span class="muted small">(newest first)</span></h3>
+              <div class="btn-row">
+                <button type="button" class="btn" id="copy-log">Copy log</button>
+                <button type="button" class="btn" id="clear-log">Clear log</button>
+              </div>
+            </div>
+            <ol class="log" id="log" aria-live="polite" aria-relevant="additions"></ol>
+            <p class="muted small log-empty" id="log-empty">No requests yet.</p>
+          </div>
+
+          <div class="card">
+            <h3>Required failure cases</h3>
+            <div class="table-scroll">
+              <table class="table">
+                <thead><tr><th scope="col">Case</th><th scope="col">What we expect</th></tr></thead>
+                <tbody>
+                  <tr><td>A normal question from the page</td><td>A reply, with a tool used</td></tr>
+                  <tr><td>The same, with the Hub workflow switched off</td><td>An error shown on the page; nothing answers</td></tr>
+                  <tr><td>A request from a page whose origin is not allowed</td><td>The request is refused (use <a href="origin-test.html">origin-test.html</a>)</td></tr>
+                  <tr><td>A message needing a tool the agent does not have</td><td>It says it can't, rather than inventing</td></tr>
+                  <tr><td>A message with nothing in it</td><td>It asks for something to work with</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 4. How it works -->
+    <section class="wrap section" aria-labelledby="how-heading">
+      <h2 id="how-heading">How it works</h2>
+      <p class="section-lead">One Hub agent reads each message and picks a tool. Finance parts are teal; the S5 Notes parts are amber.</p>
+
+      <figure class="diagram" aria-labelledby="diagram-caption">
+        <div class="flow">
+          <div class="node node-page">Chat page</div>
+          <div class="arrow" aria-hidden="true"></div>
+
+          <div class="hub-row">
+            <div class="node node-hub">
+              <span class="node-title">Hub agent</span>
+              <span class="node-parts">model · memory · system prompt</span>
+            </div>
+            <div class="branch" aria-hidden="true"></div>
+            <div class="node node-side">Turn log</div>
+          </div>
+          <div class="arrow" aria-hidden="true"></div>
+
+          <div class="tools-row">
+            <span class="tool">log_expense</span>
+            <span class="tool">summarise_spending</span>
+            <span class="tool">budget_advice</span>
+            <span class="tool">delete_expense</span>
+            <span class="tool tool-s5">notes <span class="tag">S5</span></span>
+            <span class="tool tool-plain">today</span>
+            <span class="tool tool-plain">list_categories</span>
+          </div>
+          <div class="arrow" aria-hidden="true"></div>
+
+          <div class="spokes-row">
+            <div class="node node-spoke">Logger</div>
+            <div class="node node-spoke">Analyst</div>
+            <div class="node node-spoke">Coach</div>
+            <div class="node node-spoke">Delete</div>
+            <div class="node node-spoke node-s5">Notes <span class="tag">S5</span></div>
+          </div>
+          <div class="arrow" aria-hidden="true"></div>
+
+          <div class="store-row">
+            <div class="node node-store">Google Sheets</div>
+            <div class="node node-store node-s5">Vector store <span class="tag">S5</span></div>
+          </div>
+        </div>
+
+        <div class="digest">
+          <span class="digest-label">Scheduled, separate from chat</span>
+          <div class="digest-flow">
+            <div class="node node-sched">Daily Digest<span class="node-parts">23:55 daily (SGT)</span></div>
+            <span class="h-arrow" aria-hidden="true">→</span>
+            <div class="node node-spoke">Analyst</div>
+            <span class="h-arrow" aria-hidden="true">→</span>
+            <div class="node node-store">One summary row</div>
+          </div>
+        </div>
+
+        <figcaption id="diagram-caption" class="sr-only">
+          The chat page sends each message to the Hub agent, which has a model, memory and a system prompt, and writes a turn log beside it.
+          The Hub calls one of seven tools: log_expense, summarise_spending, budget_advice, delete_expense, notes, today and list_categories.
+          These go to the Logger, Analyst, Coach, Delete and Notes spokes. All of them use Google Sheets; Notes, the S5 part, also uses a vector store.
+          Separately, the Daily Digest runs at 23:55 every day, calls the Analyst and writes one summary row.
+        </figcaption>
+      </figure>
+
+      <div class="table-scroll">
+        <table class="table tool-table">
+          <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>log_expense</code></td><td>Turns one sentence into one checked row in the sheet, or refuses with a reason</td></tr>
+            <tr><td><code>summarise_spending</code></td><td>Totals one month per category against budget, in code with no AI model</td></tr>
+            <tr><td><code>budget_advice</code></td><td>Two or three sentences of advice using only the summary's figures</td></tr>
+            <tr><td><code>delete_expense</code></td><td>Finds one entry, reads it back, deletes only after you confirm it</td></tr>
+            <tr class="row-s5"><td><code>notes</code> <span class="tag">S5</span></td><td>Stores your documents and answers only from them, naming the source as “(from: Title)”, or says “Not in your documents.”</td></tr>
+            <tr><td><code>today</code></td><td>The current date in Singapore</td></tr>
+            <tr><td><code>list_categories</code></td><td>food, transport, groceries, entertainment, education, other</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small">All money is in Singapore dollars (S$). Replies are plain text, at most three short sentences.</p>
+    </section>
+
+    <!-- 5. Safety -->
+    <section class="wrap section" aria-labelledby="safety-heading">
+      <h2 id="safety-heading">Safety rules we built in</h2>
+      <ul class="safety">
+        <li>Deletes always name one entry and wait for “yes”.</li>
+        <li>Answers about documents come only from stored documents and name the source.</li>
+        <li>Every number comes from a tool, never from the model's guess.</li>
+        <li>Scheduled work runs once a day.</li>
+      </ul>
+    </section>
+
+    <!-- 6. Team -->
+    <section class="wrap section" aria-labelledby="team-heading">
+      <h2 id="team-heading">Team</h2>
+      <ul class="team">
+        <li><span class="team-name">Cai XingMeng</span><span class="team-role">Hub</span></li>
+        <li class="team-s5"><span class="team-name">Kieron</span><span class="team-role">Notes (S5)</span></li>
+        <li><span class="team-name">Ge YouYou</span><span class="team-role">Logger</span></li>
+        <li><span class="team-name">Rainie</span><span class="team-role">Analyst</span></li>
+        <li><span class="team-name">Shyne</span><span class="team-role">Coach</span></li>
+        <li><span class="team-name">Gan Zhen Kang</span><span class="team-role">Daily Digest, Delete and Chat Page</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Demo data only.</strong> Please do not enter real personal or financial information.</p>
+      <p class="muted">C389 · Republic Polytechnic · School of Infocomm</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
