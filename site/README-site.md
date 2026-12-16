@@ -85,4 +85,5 @@ Every time the hosted address changes, update Allowed Origins.
 ## Notes
 
 - The widget itself stores its session id in `localStorage` under `n8n-chat/sessionId`. That is the widget's own behaviour; the page's own code only stores the light/dark choice.
-- The only external hosts are jsDelivr (the widget) and the webhook in `config.js`. No analytics, cookies, fonts or images.
+- The only external hosts are jsDelivr (the widget, and `@paper-design/shaders@0.0.84` for the moving gradient behind the chat) and the webhook in `config.js`. No analytics, cookies, fonts or images.
+- The gradient is decorative: it pauses off-screen and in hidden tabs, stays still under "reduce motion", and falls back to a static CSS gradient without WebGL. To remove it, delete `setupBackdrop();` at the end of `app.js`.

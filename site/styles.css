@@ -30,6 +30,9 @@
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --wrap: 1180px;
+  --stage-0: #e6f2ef;
+  --stage-1: #9fd3c9;
+  --stage-2: #f5d29d;
 }
 
 :root[data-theme="dark"] {
@@ -54,6 +57,9 @@
   --banner-text: #fff3bf;
   --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .3);
   --focus: #8ab4f8;
+  --stage-0: #10262b;
+  --stage-1: #17625a;
+  --stage-2: #6a4313;
 }
 
 /* ---------------------------------------------------------------- base */
@@ -155,6 +161,22 @@ a { color: var(--teal); text-underline-offset: 2px; }
 
 .chat-section { padding-top: 1.1rem; }
 
+.chat-stage {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(10px, 1.5vw, 22px);
+  border-radius: calc(var(--radius) + 8px);
+  overflow: hidden;
+  /* static fallback, replaced visually by the live shader when WebGL is available */
+  background:
+    radial-gradient(60% 80% at 15% 20%, var(--stage-1), transparent 70%),
+    radial-gradient(55% 75% at 85% 80%, var(--stage-2), transparent 70%),
+    var(--stage-0);
+}
+.stage-bg { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .8s ease; }
+.stage-bg.is-live { opacity: 1; }
+.stage-bg canvas { display: block; }
+
 .chat-shell {
   /* n8n chat widget theme */
   --chat--font-family: var(--font);
@@ -232,7 +254,8 @@ a { color: var(--teal); text-underline-offset: 2px; }
 
 @media (max-width: 640px) {
   .chat-section { padding-left: .5rem; padding-right: .5rem; padding-top: .5rem; }
-  .chat-shell { height: calc(100svh - 150px); min-height: 380px; border-radius: 12px; }
+  .chat-stage { padding: 6px; border-radius: 16px; }
+  .chat-shell { height: calc(100svh - 160px); min-height: 380px; border-radius: 12px; }
 }
 
 .chat-disabled {

@@ -3,6 +3,8 @@
 
 const WIDGET_VERSION = '2.5.6';
 const WIDGET_JS = `https://cdn.jsdelivr.net/npm/@n8n/chat@${WIDGET_VERSION}/dist/chat.bundle.es.js`;
+// Paper Shaders (github.com/paper-design/shaders), the engine behind Paper's Liquid Logo. Plain JS, no dependencies.
+const SHADERS_JS = 'https://cdn.jsdelivr.net/npm/@paper-design/shaders@0.0.84/dist/index.js';
 
 const CONFIG = window.CONFIG || {};
 const WEBHOOK_URL = typeof CONFIG.WEBHOOK_URL === 'string' ? CONFIG.WEBHOOK_URL.trim() : '';
@@ -208,6 +210,26 @@ function watchWidgetRequests() {
 
 /* ---------------------------------------------------------------- chat widget */
 
+// In fullscreen mode the widget calls scrollIntoView() on each new message. That also scrolls the whole page,
+// which jumps the chat's header off-screen because here the chat is a panel inside a longer page.
+// For elements inside #chat only, scroll the chat's own message area instead. Everything else is untouched.
+function keepWidgetScrollInside() {
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (arg) {
+    const chat = document.getElementById('chat');
+    if (!chat || !chat.contains(this)) return original.call(this, arg);
+    const area = this.closest('.chat-body');
+    if (!area) return undefined;
+    const alignStart = arg === true || (arg && typeof arg === 'object' && arg.block === 'start');
+    const offset = this.getBoundingClientRect().top - area.getBoundingClientRect().top;
+    const target = alignStart
+      ? area.scrollTop + offset - 12
+      : area.scrollTop + offset - area.clientHeight + this.offsetHeight + 12;
+    area.scrollTop = Math.max(0, target);
+    return undefined;
+  };
+}
+
 async function setupChat() {
   if (!IS_CONFIGURED) {
     $('setup-banner').hidden = false;
@@ -217,6 +239,7 @@ async function setupChat() {
   }
 
   watchWidgetRequests();
+  keepWidgetScrollInside();
 
   let createChat;
   try {
@@ -507,6 +530,77 @@ function setupDemoTools() {
   $('widget-error-close').addEventListener('click', hideWidgetError);
 }
 
+/* ---------------------------------------------------------------- backdrop behind the chat */
+
+// One slow mesh gradient behind the chat panel. The chat itself stays opaque, so text contrast is unaffected.
+// If WebGL or the CDN is unavailable, the CSS gradient on .chat-stage remains as a static fallback.
+const BACKDROP_COLORS = {
+  light: ['#bfe3dc', '#7fc3b7', '#f5d29d', '#e6f2ef'],
+  dark: ['#0c3a35', '#17625a', '#6a4313', '#10262b'],
+};
+
+function webglAvailable() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch (e) {
+    return false;
+  }
+}
+
+async function setupBackdrop() {
+  const el = $('stage-bg');
+  if (!el || !webglAvailable()) return;
+
+  let lib;
+  try {
+    lib = await import(SHADERS_JS);
+  } catch (err) {
+    console.warn('Backdrop shader not loaded; using the static gradient.', err);
+    return;
+  }
+  const { ShaderMount, meshGradientFragmentShader, getShaderColorFromString } = lib;
+
+  const theme = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  const colorUniforms = () => {
+    const colors = BACKDROP_COLORS[theme()];
+    return { u_colors: colors.map(getShaderColorFromString), u_colorsCount: colors.length };
+  };
+  const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const speed = () => (motion && motion.matches ? 0 : 0.22);
+
+  let mount;
+  try {
+    mount = new ShaderMount(
+      el,
+      meshGradientFragmentShader,
+      {
+        ...colorUniforms(),
+        u_distortion: 0.8,
+        u_swirl: 0.15,
+        u_grainMixer: 0,
+        u_grainOverlay: 0,
+        u_fit: 0, u_scale: 1, u_rotation: 0,
+        u_originX: 0.5, u_originY: 0.5, u_offsetX: 0, u_offsetY: 0,
+        u_worldWidth: 0, u_worldHeight: 0,
+      },
+      undefined,
+      speed(),
+      4000,          // fixed start frame, so the still image under reduced motion looks composed
+      1,             // min pixel ratio: a soft gradient does not need retina resolution
+      1280 * 720,    // cap the pixels rendered, to stay light on school laptops and projectors
+    );
+  } catch (err) {
+    console.warn('Backdrop shader failed; using the static gradient.', err);
+    return;
+  }
+  el.classList.add('is-live');
+
+  new MutationObserver(() => mount.setUniforms(colorUniforms()))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (motion && motion.addEventListener) motion.addEventListener('change', () => mount.setSpeed(speed()));
+}
+
 /* ---------------------------------------------------------------- start */
 
 // Last-resort guard: an unexpected rejection is logged instead of failing silently.
@@ -518,3 +612,4 @@ setupTheme();
 setupChips();
 setupDemoTools();
 setupChat();
+setupBackdrop();
