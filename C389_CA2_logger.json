@@ -1,0 +1,462 @@
+{
+  "name": "C389_CA2_logger",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request_text"
+            },
+            {
+              "name": "today"
+            }
+          ]
+        }
+      },
+      "id": "38afcc8f-469d-415a-a12e-724242c4f018",
+      "name": "When Called by the Hub",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        352
+      ],
+      "notes": "Pre-written, and this is how you run it today. There is no Hub until Lesson 11, so give this trigger one item of JSON carrying the two fields it declares, then run the workflow: { \"request_text\": \"I spent 12 dollars on lunch at Koufu today\", \"today\": \"2026-10-30\" }. Change today to the actual date of the lab, written YYYY-MM-DD: every row is dated from it, so a date still to come writes a row dated in the future. Change request_text to test a different sentence."
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $json.today }}.\nMessage: {{ $json.request_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "\nExtract exactly one spending transaction from the message.\n\nRules:\n- Resolve relative dates such as yesterday or last Friday against the date given as today. Never invent a date.\n- Extract the amount as a number without a currency symbol.\n- Preserve the original sign of the amount.\n- Never convert a negative amount into a positive amount.\n- If no spending amount is provided, return null, not 0 or the string \"null\".\n- Only return 0 when the user explicitly states a zero amount.\n- Never guess or invent an amount.\n- Category must be one of: food, transport, groceries, entertainment, education, other.\n- Merchant is the shop or place. Use an empty string if the message does not name one.\n- Note is a short description in the words the user used.\n- Return all five fields: date, amount, category, merchant, note.\n- Do not correct invalid amounts. Validation is handled by the next workflow node.\n\nExamples:\n\"I spent 12 dollars\" → amount: 12\n\"I spent -20 dollars\" → amount: -20\n\"I spent 0 dollars\" → amount: 0\n\"I bought lunch today\" → amount: null\n"
+        }
+      },
+      "id": "864aaf67-f178-4071-8ac8-aab50e903ecf",
+      "name": "Extract the Transaction",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "d7fcdeca-0458-4279-b07c-05f38a1e8e57",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        576
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "t8aaPLtc7IOOkmdX",
+          "name": "OpenAI 25039143"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"date\": {\n      \"type\": \"string\"\n    },\n    \"amount\": {\n      \"type\": [\"number\", \"null\"],\n      \"description\": \"The exact spending amount. Preserve negative and zero values. Return null if no amount is stated.\"\n    },\n    \"category\": {\n      \"type\": \"string\"\n    },\n    \"merchant\": {\n      \"type\": \"string\"\n    },\n    \"note\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"date\",\n    \"amount\",\n    \"category\",\n    \"merchant\",\n    \"note\"\n  ],\n  \"additionalProperties\": false\n}\n"
+      },
+      "id": "4c7db56a-393f-4549-8f5e-bf7e9d10d7bd",
+      "name": "Transaction Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        560
+      ],
+      "notes": "YOUR TURN, Activity 3. The example below has one field. Add the rest, and only the ones the sheet needs: a date, an amount, a category, a merchant and a note. Then send a sentence that names no shop and read what comes back."
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst extracted = $input.first().json.output;\n\nconst amount = Number(extracted.amount);\nconst valid = extracted.amount !== null && Number.isFinite(amount) && amount > 0;\n\n// Validate the amount and return a reason\nlet reason = '';\n\nif (valid) {\n  reason = '';\n} else if (extracted.amount === null) {\n  reason = 'Please provide the amount you spent.';\n} else {\n  reason = 'The amount must be a positive number.';\n}\n\nconst amountText = valid ? amount.toFixed(2) : String(extracted.amount);\nconst date = String(extracted.date || '');\n\n// Standardise merchant name\nfunction slug(text) {\n  return String(text || '').toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-|-$/g, '');\n}\n\n// Generate transaction ID\nconst loggedAt = new Date();\n\nconst HHmm = new Intl.DateTimeFormat('en-GB', {\n  timeZone: 'Asia/Singapore',\n  hour: '2-digit',\n  minute: '2-digit',\n  hourCycle: 'h23'\n}).format(loggedAt).replace(':', '');\n\nconst txn_id =\n  date + '_' + amountText + '_' + slug(extracted.merchant) + '_' + HHmm;\n\n// Return transaction data\nreturn [{\n  json: {\n    valid: valid,\n    reason: reason,\n    txn_id: txn_id,\n    date: date,\n    amount: amountText,\n    currency: 'SGD',\n    category: String(extracted.category || 'other'),\n    merchant: String(extracted.merchant || ''),\n    note: String(extracted.note || ''),\n    source: 'chat',\n    logged_at: loggedAt.toISOString()\n  }\n}];\n"
+      },
+      "id": "579cc2d6-c117-4f51-8512-6749774d980c",
+      "name": "Build and Validate the Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        352
+      ],
+      "notes": "YOUR TURN, Activity 4. The amount check is written. The txn_id is not. Until it is filled in this node throws, on purpose."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "924b80af-00e7-4795-a625-4cb09f432b15"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "99879457-9d39-43d3-99ec-a9a4f69caab4",
+      "name": "Amount Readable?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nAhNt9dZJ6UsQ6C0MxOKjv4AHHGmkJBPRV641Yd1hLk",
+          "mode": "list",
+          "cachedResultName": "C389_CA2_TEAM3_P2 Finance Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nAhNt9dZJ6UsQ6C0MxOKjv4AHHGmkJBPRV641Yd1hLk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 996795751,
+          "mode": "list",
+          "cachedResultName": "transactions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HFlA8k-6Ih7EGK6oyn6oS590yrIav14LeBG81HTuwpI/edit#gid=996795751"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "txn_id": "={{ $json.txn_id }}",
+            "date": "={{ $json.date }}",
+            "amount": "={{ $json.amount }}",
+            "currency": "={{ $json.currency }}",
+            "category": "={{ $json.category }}",
+            "merchant": "={{ $json.merchant }}",
+            "source": "={{ $json.source }}",
+            "logged_at": "={{ $json.logged_at }}",
+            "notes": "={{ $json.note }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "txn_id",
+              "displayName": "txn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "merchant",
+              "displayName": "merchant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "logged_at",
+              "displayName": "logged_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "0e90ee96-169e-4051-a1ad-36a25adad555",
+      "name": "Append to transactions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        880,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YRxTeb19QDoHrMnn",
+          "name": "Google Sheets (geyouyouwork@gmail.com)"
+        }
+      },
+      "notes": "YOUR TURN, Activity 5. Pick your own spreadsheet in Document, then map all nine columns. Afterwards break each side of one column in turn: rename its header, then point its value at a field that does not exist. One stops the run and one does not."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "logged",
+              "type": "string"
+            },
+            {
+              "id": "txn_id",
+              "name": "txn_id",
+              "value": "={{ $('Build and Validate the Row').item.json.txn_id }}",
+              "type": "string"
+            },
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{ $('Build and Validate the Row').item.json.amount }}",
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "name": "category",
+              "value": "={{ $('Build and Validate the Row').item.json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "date",
+              "name": "date",
+              "value": "={{ $('Build and Validate the Row').item.json.date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7f3c946-9f09-42d3-ade8-28dfe28b390d",
+      "name": "Return Confirmation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1104,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cf9a22a6-2419-40d7-beb2-4e1fe5a34529",
+      "name": "Return Rejection",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        480
+      ]
+    }
+  ],
+  "pinData": {
+    "When Called by the Hub": [
+      {
+        "json": {
+          "request_text": "I spent 15 dollars on lunch today",
+          "today": "2026-12-11"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Called by the Hub": {
+      "main": [
+        [
+          {
+            "node": "Extract the Transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract the Transaction": {
+      "main": [
+        [
+          {
+            "node": "Build and Validate the Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transaction Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract the Transaction",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build and Validate the Row": {
+      "main": [
+        [
+          {
+            "node": "Amount Readable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Amount Readable?": {
+      "main": [
+        [
+          {
+            "node": "Append to transactions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to transactions": {
+      "main": [
+        [
+          {
+            "node": "Return Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract the Transaction",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7ccd121f-98cd-4244-8dae-cacf2ea49203",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "NkUCJPT7Bnm5TsCy",
+  "tags": []
+}
