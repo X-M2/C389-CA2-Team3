@@ -184,22 +184,27 @@ function watchWidgetRequests() {
     takeTemperature();
     const started = performance.now();
     const slowTimer = setTimeout(() => {
+      setStatus('offline', 'Offline');
       showWidgetError(`No reply after ${Math.round(TIMEOUT_MS / 1000)} s. The request is still open; if a reply arrives it will appear in the chat.`);
     }, TIMEOUT_MS);
 
     try {
       const res = await nativeFetch(input, init);
       clearTimeout(slowTimer);
+      const ms = Math.round(performance.now() - started);
+      let body = '';
+      try { body = await res.clone().text(); } catch (e) { /* ignore */ }
       if (res.ok) {
         hideWidgetError();
+        statusFromReply(true, extractReply(body) !== '', ms);
       } else {
-        let body = '';
-        try { body = (await res.clone().text()).slice(0, 500); } catch (e) { /* ignore */ }
-        showWidgetError(`HTTP ${res.status} ${res.statusText} after ${Math.round(performance.now() - started)} ms\n${body}`);
+        showWidgetError(`HTTP ${res.status} ${res.statusText} after ${ms} ms\n${body.slice(0, 500)}`);
+        statusFromReply(false, false, ms);
       }
       return res;
     } catch (err) {
       clearTimeout(slowTimer);
+      setStatus('offline', 'Offline');
       showWidgetError(`${err && err.name ? err.name : 'Error'}: ${err && err.message ? err.message : String(err)}\n` +
         'No response reached the page. Common causes: the Hub workflow is off, the URL is wrong, ' +
         `or this page's origin (${location.origin}) is not in the Hub's Allowed Origins.`);
@@ -266,8 +271,8 @@ async function setupChat() {
     ],
     i18n: {
       en: {
-        title: 'Finance + Notes Agent',
-        subtitle: 'Spending in S$ and answers from your own documents.',
+        title: 'Chat with the agent',
+        subtitle: '',
         footer: '',
         getStarted: 'New conversation',
         inputPlaceholder: 'Type a message…',
@@ -439,6 +444,13 @@ function logAsText() {
 }
 
 /* ---------------------------------------------------------------- Demo tools: health check */
+
+// Same rules as the health check, applied to replies the page has already received. Sends nothing extra.
+function statusFromReply(ok, hasReply, ms) {
+  if (!ok || !hasReply) setStatus('offline', 'Offline');
+  else if (ms > SLOW_AFTER_MS) setStatus('slow', 'Slow');
+  else setStatus('online', 'Online');
+}
 
 function setStatus(state, text) {
   $('status').dataset.state = state;
