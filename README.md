@@ -66,7 +66,7 @@ The S5 feature is added **beside** the Finance Tracker built in Lessons 9 to 13,
 | 1 | **Hub** | Public chat trigger | Reads each message, picks the tools, writes the reply, logs every turn on a branch beside the agent | Cai XingMeng |
 | 2 | **Logger** | Hub (`log_expense`) | Turns one sentence into one checked row in `transactions`, or refuses with a reason | Ge YouYou |
 | 3 | **Analyst** | Hub (`summarise_spending`), Digest | Totals per category against budget, in code with **no language model**. Skips and counts repeats and unreadable amounts | Rainie |
-| 4 | **Coach** | Hub (`budget_advice`) | Two or three sentences of advice using only figures the Analyst returned | Shyne |
+| 4 | **Coach** | Hub (`budget_advice`) | Two or three sentences of advice using only figures the Analyst returned | Shaine |
 | 5 | **Daily Digest** | Schedule, **once a day** | Calls the Analyst and writes one summary row to `agent_log` | Gan Zhen Kang |
 | 6 | **Delete** | Hub (`delete_expense`) | Finds one entry, says it back, and deletes only after the user confirms that exact entry | Gan Zhen Kang |
 | 7 | **Notes (S5)** | Hub (`notes`) | `store`: splits a document into chunks, saves them to the vector store and adds a row to `documents`. `ask`: retrieves matching chunks and answers only from them, citing the document, or says nothing matches | Kieron |
@@ -226,7 +226,7 @@ Writing the expected tool before each run is part of the method: the expected co
 | Cai XingMeng | Hub | E06, E07, E11, E12 | Runs both sessions, counts over-calls, writes the summary |
 | Ge YouYou | Logger | E01, E02 | Checks the new rows in `transactions` |
 | Rainie | Analyst | E03, E04, E08, E09 | Checks the totals and skip counts |
-| Shyne | Coach | E05 | Checks the advice uses only Analyst figures |
+| Shaine | Coach | E05 | Checks the advice uses only Analyst figures |
 | Gan Zhen Kang | Digest, Delete, Chat page | E10 | Five failure cases, cold and warm timing, digest writes one row |
 | Kieron | Notes (S5) | S01–S05 | Checks the `documents` row, citations and the duplicate refusal |
 
@@ -289,7 +289,7 @@ Cold response time: [x] s · Warm response time: [x] s
 | Kieron | Notes (S5) |
 | Ge YouYou | Logger |
 | Rainie | Analyst |
-| Shyne | Coach |
+| Shaine | Coach |
 | Gan Zhen Kang | Daily Digest, Delete and Chat Page |
 
 Republic Polytechnic · School of Infocomm
