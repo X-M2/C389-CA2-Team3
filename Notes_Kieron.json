@@ -1,0 +1,814 @@
+{
+  "name": "Notes_Kieron",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "action"
+            },
+            {
+              "name": "question"
+            },
+            {
+              "name": "text"
+            },
+            {
+              "name": "title"
+            }
+          ]
+        }
+      },
+      "id": "a0b1b76b-6b66-4dd3-8190-5b27417c1c8f",
+      "name": "When Called by the Hub",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "23ce9367-2a44-42f7-92f4-a45820431d25",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "store",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "store"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fd71ace6-441b-4820-a10c-3e81a6bc6ef3",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "ask",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ask"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "other"
+        }
+      },
+      "id": "adcab61b-f99b-44ab-97e1-54f6d2631c18",
+      "name": "Route by action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0075911-aab9-4cf6-af78-7adcde63d0cc",
+              "name": "response",
+              "type": "string",
+              "value": "Unknown action. Use action = store or ask."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "971b6943-65f0-4cb1-bd5e-7b1fc40ddabc",
+      "name": "Unknown action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1LmZbKx8zubM4KaK0vy4675xOe2md76tZz2E6JHeO3kY",
+          "mode": "list",
+          "cachedResultName": "Copy of C389 P2 Finance Tracker_Cai XingMeng",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LmZbKx8zubM4KaK0vy4675xOe2md76tZz2E6JHeO3kY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 445254460,
+          "mode": "list",
+          "cachedResultName": "documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LmZbKx8zubM4KaK0vy4675xOe2md76tZz2E6JHeO3kY/edit#gid=445254460"
+        },
+        "options": {}
+      },
+      "id": "e5a5ec58-1cf2-4f58-8c4e-01832b1c9059",
+      "name": "Read documents tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "xDf1HI6HbPtVNkCp",
+          "name": "Google Sheets (xingmengcai@gmail.com)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inp = $('When Called by the Hub').first().json;\nconst title = String(inp.title || '').trim();\nconst text = String(inp.text || '').trim();\nconst rows = $input.all().map(i => i.json);\nconst doc_id = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nif (!title || !text) {\n  return [{ json: { ok: false, message: 'Cannot store: I need both a title and the document text.' } }];\n}\nif (rows.some(r => String(r.doc_id || '').trim() === doc_id)) {\n  return [{ json: { ok: false, message: `\"${title}\" is already stored (doc_id: ${doc_id}). Nothing was added.` } }];\n}\n// split into chunks of ~500 characters with 50 overlap, so chunk_count is known before saving\nconst SIZE = 500, OVERLAP = 50;\nconst chunks = [];\nfor (let i = 0; i < text.length; i += SIZE - OVERLAP) {\n  chunks.push(text.slice(i, i + SIZE));\n  if (i + SIZE >= text.length) break;\n}\nreturn [{ json: { ok: true, doc_id, title, file_name: doc_id + '.txt', added_on: $now.toFormat('yyyy-MM-dd'), chunk_count: chunks.length, char_count: text.length, chunks } }];"
+      },
+      "id": "aa543891-4df9-4e5d-aeaa-b4c5754751a3",
+      "name": "Check duplicate and chunk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f9651dcd-a786-40a5-9f23-75e0a478bd56",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2c1337c0-d30e-4467-920d-c9b5ca9ebf7e",
+      "name": "Can store?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f909737-5ff5-49f0-8c91-f6e0cf39b7fc",
+              "name": "response",
+              "type": "string",
+              "value": "={{ $json.message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "25ffb2da-1ad9-4281-9797-ebf9c437d79f",
+      "name": "Refuse store",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1216,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1LmZbKx8zubM4KaK0vy4675xOe2md76tZz2E6JHeO3kY",
+          "mode": "list",
+          "cachedResultName": "Copy of C389 P2 Finance Tracker_Cai XingMeng",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LmZbKx8zubM4KaK0vy4675xOe2md76tZz2E6JHeO3kY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 445254460,
+          "mode": "list",
+          "cachedResultName": "documents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1LmZbKx8zubM4KaK0vy4675xOe2md76tZz2E6JHeO3kY/edit#gid=445254460"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "doc_id": "={{ $json.doc_id }}",
+            "title": "={{ $json.title }}",
+            "file_name": "={{ $json.file_name }}",
+            "added_on": "={{ $json.added_on }}",
+            "chunk_count": "={{ String($json.chunk_count) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "doc_id",
+              "displayName": "doc_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "added_on",
+              "displayName": "added_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chunk_count",
+              "displayName": "chunk_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e72ab307-1217-43a9-aa90-b6ba7c76f751",
+      "name": "Add row to documents tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1216,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "xDf1HI6HbPtVNkCp",
+          "name": "Google Sheets (xingmengcai@gmail.com)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Check duplicate and chunk').first().json;\nreturn d.chunks.map(c => ({ json: { text: c, doc_id: d.doc_id, title: d.title } }));"
+      },
+      "id": "52b23b95-4b09-4094-a9b5-77e6ee21e8d6",
+      "name": "One item per chunk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1456,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "notes_documents"
+      },
+      "id": "14ae5ff9-944b-489b-ab2c-3fc34bd68b1d",
+      "name": "Save chunks to vector store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        1696,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "doc_id",
+                "value": "={{ $json.doc_id }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "b82be781-8da4-4c4c-9d2b-34e8679b97a4",
+      "name": "Document loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1744,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "37227a43-879f-4209-bfdf-6e1df5320309",
+      "name": "Embeddings (store)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1584,
+        192
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "gcEE2k2qbAtpwbBI",
+          "name": "OpenAI 25003812"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e716ed28-379a-4622-86a2-6d4d6b5d73b8",
+              "name": "response",
+              "type": "string",
+              "value": "=Stored \"{{ $('Check duplicate and chunk').first().json.title }}\" ({{ $('Check duplicate and chunk').first().json.chunk_count }} chunks, {{ $('Check duplicate and chunk').first().json.char_count }} characters). You can now ask questions about it."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "04cdeb6a-84ed-40bd-99a1-495cee97ba30",
+      "name": "Stored OK",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1968,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "memoryKey": "notes_documents",
+        "prompt": "={{ $json.question }}"
+      },
+      "id": "9a426d3b-584f-490a-8bb8-098847d71a19",
+      "name": "Search vector store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        704
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "4e82e24d-4f33-4924-be01-85ddf70356ef",
+      "name": "Embeddings (ask)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        896
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "gcEE2k2qbAtpwbBI",
+          "name": "OpenAI 25003812"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Minimum similarity for a chunk to count as a match. Tune after testing S02 and S03.\nconst THRESHOLD = 0.3;\nconst question = $('When Called by the Hub').first().json.question;\nconst hits = $input.all().map(i => i.json)\n  .filter(j => j.document && typeof j.score === 'number' && j.score >= THRESHOLD);\nif (hits.length === 0) {\n  return [{ json: { matched: false, answer: 'Not in your documents.' } }];\n}\nconst context = hits.map(h =>\n  `[Document: ${h.document.metadata && h.document.metadata.title ? h.document.metadata.title : 'unknown'}]\\n${h.document.pageContent}`\n).join('\\n\\n---\\n\\n');\nreturn [{ json: { matched: true, question, context } }];"
+      },
+      "id": "5846ec86-b920-46ec-a0ee-45ed7bae3028",
+      "name": "Relevance check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "772ec692-af52-4ec8-947c-135797f02ba2",
+              "leftValue": "={{ $json.matched }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fe1657e5-af8e-4d48-86ee-95b4c60dcd45",
+      "name": "Any match?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Question: {{ $json.question }}\n\nChunks:\n{{ $json.context }}",
+        "options": {
+          "systemMessage": "You answer questions using ONLY the document chunks provided. Each chunk is labelled [Document: <title>].\nRules:\n1. Use only facts that appear in the chunks. Never guess or use outside knowledge.\n2. Name the document the answer came from by ending with: (from: <title>) using the exact title in the label.\n3. If the chunks do not answer the question, reply exactly: Not in your documents.\n4. Keep the answer to 1-3 short sentences. Quote figures exactly as written.",
+          "maxIterations": 3
+        }
+      },
+      "id": "e3508f6f-676e-4a24-9630-15a02038870e",
+      "name": "Answer from Documents",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1216,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "2d686b50-371a-4c3c-9db5-ee14d95d793b",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1216,
+        816
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "gcEE2k2qbAtpwbBI",
+          "name": "OpenAI 25003812"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "488a4f72-5bb6-47ee-99a4-5ac5c37efd68",
+              "name": "response",
+              "type": "string",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ea284905-01b2-4c0e-acbb-49d0df77dbd2",
+      "name": "Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "de8a3477-f650-45e7-baf4-911a02531db2",
+              "name": "response",
+              "type": "string",
+              "value": "={{ $json.answer }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d23ec604-e59c-4e03-bfdc-a18a23b8d47c",
+      "name": "Not found",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1088,
+        896
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Called by the Hub": {
+      "main": [
+        [
+          {
+            "node": "Route by action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by action": {
+      "main": [
+        [
+          {
+            "node": "Read documents tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search vector store",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unknown action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read documents tab": {
+      "main": [
+        [
+          {
+            "node": "Check duplicate and chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check duplicate and chunk": {
+      "main": [
+        [
+          {
+            "node": "Can store?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can store?": {
+      "main": [
+        [
+          {
+            "node": "Add row to documents tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add row to documents tab": {
+      "main": [
+        [
+          {
+            "node": "One item per chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per chunk": {
+      "main": [
+        [
+          {
+            "node": "Save chunks to vector store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Save chunks to vector store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (store)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Save chunks to vector store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save chunks to vector store": {
+      "main": [
+        [
+          {
+            "node": "Stored OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (ask)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search vector store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search vector store": {
+      "main": [
+        [
+          {
+            "node": "Relevance check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relevance check": {
+      "main": [
+        [
+          {
+            "node": "Any match?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any match?": {
+      "main": [
+        [
+          {
+            "node": "Answer from Documents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Answer from Documents",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer from Documents": {
+      "main": [
+        [
+          {
+            "node": "Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "199b5226-c00a-4639-b223-caa6b87d116e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "oTJKHKBF9RduiNdS",
+  "tags": []
+}
