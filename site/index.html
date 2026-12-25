@@ -8,13 +8,13 @@
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@n8n/chat@2.5.6/dist/style.css">
   <!-- Change the ?v= number on all of these whenever one of the files changes, so browsers do not mix old and new copies. -->
-  <link rel="stylesheet" href="styles.css?v=9">
-  <script src="config.js?v=9"></script>
-  <script type="module" src="app.js?v=9"></script>
-  <script type="module" src="scenery.js?v=9"></script>
-  <script type="module" src="morphs.js?v=9"></script>
-  <script type="module" src="scroll-story.js?v=9"></script>
-  <script type="module" src="animations.js?v=9"></script>
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script src="config.js?v=10"></script>
+  <script type="module" src="app.js?v=10"></script>
+  <script type="module" src="scenery.js?v=10"></script>
+  <script type="module" src="morphs.js?v=10"></script>
+  <script type="module" src="scroll-story.js?v=10"></script>
+  <script type="module" src="animations.js?v=10"></script>
 </head>
 <body>
   <a class="skip-link" href="#chat-section">Skip to chat</a>
@@ -57,6 +57,11 @@
           <pre class="error-detail" id="widget-error-detail"></pre>
         </details>
         <button type="button" class="link-btn" id="widget-error-close">Dismiss</button>
+      </div>
+
+      <div class="tool-row" id="tool-row" role="status" aria-live="polite" data-state="idle">
+        <span class="tool-row-label" id="tool-row-label">Tools used</span>
+        <span class="tool-row-chips" id="tool-row-chips"><span class="tool-row-note">Send a message to see which tools the Hub picks</span></span>
       </div>
 
       <p class="cold-note">The first reply after a pause can take a while to arrive while the agent wakes up. Later replies are faster.</p>

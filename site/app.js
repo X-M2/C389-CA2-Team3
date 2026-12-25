@@ -120,6 +120,61 @@ function setupChips() {
   }
 }
 
+/* ---------------------------------------------------------------- tools used */
+
+// The Hub's AI Agent node has "Return Intermediate Steps" on, so each reply lists its tool calls beside `output`.
+// Returns [{ name, count }] in the order first used, or null when the reply carries no such list (setting off).
+function extractTools(bodyText) {
+  try {
+    let data = JSON.parse(bodyText);
+    if (Array.isArray(data)) data = data[0];
+    if (!data || !Array.isArray(data.intermediateSteps)) return null;
+    const counts = new Map();
+    for (const step of data.intermediateSteps) {
+      const name = step && step.action && step.action.tool;
+      if (typeof name === 'string' && name) counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return [...counts].map(([name, count]) => ({ name, count }));
+  } catch (e) {
+    return null;
+  }
+}
+
+// Same look as the tools in the "How it works" diagram: finance teal, Notes (S5) amber, helpers plain.
+function toolChip({ name, count }) {
+  const chip = document.createElement('span');
+  const s5 = name === 'notes';
+  chip.className = 'tool' + (s5 ? ' tool-s5' : '') + (['today', 'list_categories'].includes(name) ? ' tool-plain' : '');
+  chip.textContent = name + (count > 1 ? ` ×${count}` : '');
+  if (s5) {
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = 'S5';
+    chip.append(' ', tag);
+  }
+  return chip;
+}
+
+function showToolRow(state, label, content) {
+  const nodes = typeof content === 'string' ? [document.createElement('span')] : content;
+  if (typeof content === 'string') {
+    nodes[0].className = 'tool-row-note';
+    nodes[0].textContent = content;
+  }
+  $('tool-row').dataset.state = state;
+  $('tool-row-label').textContent = label;
+  $('tool-row-chips').replaceChildren(...nodes);
+}
+
+function showTools(tools) {
+  if (!tools) showToolRow('none', 'Tools used', 'Not reported by the Hub for this reply');
+  else if (!tools.length) showToolRow('none', 'Tools used', 'None. The Hub answered by itself');
+  else {
+    showToolRow('done', tools.length > 1 ? 'Tools used' : 'Tool used', tools.map(toolChip));
+    window.dispatchEvent(new CustomEvent('agent:tools', { detail: tools.map((t) => t.name) }));   // for animations.js
+  }
+}
+
 /* ---------------------------------------------------------------- widget error notice */
 
 function showWidgetError(detail) {
@@ -150,6 +205,7 @@ function watchWidgetRequests() {
 
     takeTemperature();
     window.dispatchEvent(new Event('agent:request'));   // for animations.js
+    showToolRow('working', 'Tools used', 'The Hub is working on it');
     const started = performance.now();
     const slowTimer = setTimeout(() => {
       showWidgetError(`No reply after ${Math.round(TIMEOUT_MS / 1000)} s. The request is still open; if a reply arrives it will appear in the chat.`);
@@ -159,16 +215,19 @@ function watchWidgetRequests() {
       const res = await nativeFetch(input, init);
       clearTimeout(slowTimer);
       const ms = Math.round(performance.now() - started);
+      let body = '';
+      try { body = await res.clone().text(); } catch (e) { /* ignore */ }
       if (res.ok) {
         hideWidgetError();
+        showTools(extractTools(body));
       } else {
-        let body = '';
-        try { body = await res.clone().text(); } catch (e) { /* ignore */ }
+        showToolRow('none', 'Tools used', 'No reply from the Hub');
         showWidgetError(`HTTP ${res.status} ${res.statusText} after ${ms} ms\n${body.slice(0, 500)}`);
       }
       return res;
     } catch (err) {
       clearTimeout(slowTimer);
+      showToolRow('none', 'Tools used', 'No reply from the Hub');
       showWidgetError(`${err && err.name ? err.name : 'Error'}: ${err && err.message ? err.message : String(err)}\n` +
         'No response reached the page. Common causes: the Hub workflow is off, the URL is wrong, ' +
         `or this page's origin (${location.origin}) is not in the Hub's Allowed Origins.`);
@@ -289,6 +348,7 @@ async function sendDirect(text, kind = 'message') {
     status: null,
     ms: null,
     reply: '',
+    tools: null,
     ok: false,
     error: null,
   };
@@ -311,6 +371,7 @@ async function sendDirect(text, kind = 'message') {
     entry.status = res.status;
     entry.ok = res.ok;
     entry.reply = extractReply(body);
+    entry.tools = extractTools(body);
     if (!res.ok) entry.error = `HTTP ${res.status} ${res.statusText}`;
   } catch (err) {
     entry.ms = Math.round(performance.now() - started);
@@ -363,6 +424,8 @@ function renderEntry(e) {
   mLabel.textContent = 'You: ';
   msg.append(mLabel, e.message);
 
+  if (e.tools) meta.append(...(e.tools.length ? e.tools.map(toolChip) : ['no tool used']));
+
   li.append(meta, msg);
 
   if (e.ok || e.reply) {
@@ -403,6 +466,7 @@ function logAsText() {
       `  You: ${e.message}`,
       `  Agent: ${e.reply === '' ? '(none)' : e.reply.replace(/\n/g, ' ')}`,
     );
+    if (e.tools) lines.push(`  Tools: ${e.tools.map((t) => t.name + (t.count > 1 ? ` x${t.count}` : '')).join(', ') || '(none)'}`);
     if (!e.ok) lines.push(`  Error: ${e.error}`);
     lines.push('');
   }

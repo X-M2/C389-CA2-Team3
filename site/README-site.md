@@ -75,7 +75,11 @@ Every time the hosted address changes, update Allowed Origins.
 6. Record one **cold** and one **warm** time from the log, then **Copy log** into the report.
 7. Keep a backup screen recording ready.
 
-## 6. Troubleshooting
+## 6. Tools used
+
+The row under the chat, and each entry in the Demo tools log, name the tools the Hub called for that reply. The page reads them from `intermediateSteps` in the reply and sends nothing extra. This needs **Return Intermediate Steps** switched on in the Hub's AI Agent node (Options). If it is off, the row says "Not reported by the Hub for this reply". The next run of the "How it works" animation follows the same tools.
+
+## 7. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|

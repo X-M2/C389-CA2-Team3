@@ -66,7 +66,7 @@ function settleText(els, k, from = 0.55) {
 
 function chat() {
   const [stage] = pick(0, '.chat-stage');
-  const text = pick(0, '.cold-note, .error-box');
+  const text = pick(0, '.tool-row, .cold-note, .error-box');
   const bubble = overlay(sections[0], 'morph-bubble', '<i></i><i></i><i></i>');
   return {
     els: [stage, ...text, bubble],
