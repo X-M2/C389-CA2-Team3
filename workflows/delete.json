@@ -1,0 +1,709 @@
+{
+  "name": "Delete Expense",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "action",
+              "type": "string"
+            },
+            {
+              "name": "txn_id",
+              "type": "string"
+            },
+            {
+              "name": "keyword",
+              "type": "string"
+            },
+            {
+              "name": "amount",
+              "type": "string"
+            },
+            {
+              "name": "date",
+              "type": "string"
+            },
+            {
+              "name": "session_id",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "7d46cb33-f259-40aa-91b1-a30952cde882",
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e3fe972c-4e12-4355-8300-004d17642b91",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "find",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "763dd3d2-cd78-4b45-8cfb-fc545a567678",
+      "name": "Is find?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "transactions"
+        }
+      },
+      "id": "12e768f1-640d-48fb-b261-77709f8d7281",
+      "name": "Read all transactions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        0
+      ],
+      "notes": "Select your credential, document and the 'transactions' tab after import",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $('Start').first().json;\nconst kw = String(q.keyword || '').toLowerCase().trim();\nconst rows = $input.all().map(i => i.json).filter(r => r.txn_id);\nconst hit = rows.filter(r =>\n  (q.txn_id && r.txn_id === q.txn_id) || (!q.txn_id &&\n  (!kw || [r.note, r.merchant, r.category].some(v => String(v || '').toLowerCase().includes(kw))) &&\n  (!q.amount || Number(r.amount) === Number(q.amount)) &&\n  (!q.date || String(r.date).startsWith(q.date))));\n// txn_id is not unique: an exact repeat shares the same id, so group copies together\nconst groups = {};\nfor (const r of hit) {\n  if (!groups[r.txn_id]) groups[r.txn_id] = { txn_id: r.txn_id, date: r.date, amount: r.amount, category: r.category, merchant: r.merchant, note: r.note, copies: 0 };\n  groups[r.txn_id].copies++;\n}\nconst m = Object.values(groups);\nreturn [{ json: {\n  status: m.length === 0 ? 'none' : m.length === 1 ? 'one' : 'many',\n  matches: m.slice(0, 5),\n  instruction: m.length === 1\n      ? (m[0].copies > 1 ? `This entry appears ${m[0].copies} times. Read it back and ask the user to confirm deleting one copy.`\n                         : 'Read this entry back and ask the user to confirm deleting it.')\n    : m.length > 1 ? 'Several entries match. Ask the user which one. Do not delete.'\n    : 'Tell the user nothing matched.'\n}}];"
+      },
+      "id": "b470c677-80a9-499a-93eb-d6bf0680ead5",
+      "name": "Find matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "728db87c-f369-4a4a-93de-34b88655aa0d",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "one",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fbd6fece-6a64-4dcf-a74d-33f467a66aa9",
+      "name": "Exactly one?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "pending_delete"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $('Start').first().json.session_id }}",
+            "txn_id": "={{ $('Find matches').first().json.matches[0].txn_id }}",
+            "created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "session_id"
+          ],
+          "schema": [
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "txn_id",
+              "displayName": "txn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bbd1dacf-83a9-4910-91c3-1c47a53de8dc",
+      "name": "Save pending",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        -100
+      ],
+      "notes": "Select your credential, document and the 'pending_delete' tab after import"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [$('Find matches').first()];"
+      },
+      "id": "dcfa58ab-d750-472f-8c4b-c962710c0486",
+      "name": "Return find result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "pending_delete"
+        }
+      },
+      "id": "37ba2b9f-e240-47f9-a909-4f9e37706546",
+      "name": "Read pending",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        400
+      ],
+      "notes": "Select your credential, document and the 'pending_delete' tab after import",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Start').first().json;\nconst p = $input.all().map(i => i.json).find(r => r.session_id === input.session_id);\nconst fresh = p && (Date.now() - new Date(p.created_at).getTime()) < 5 * 60 * 1000;\nreturn [{ json: { ok: !!(p && fresh && p.txn_id && p.txn_id === input.txn_id), txn_id: input.txn_id } }];"
+      },
+      "id": "b5fd526e-25e4-4311-b26a-f972b617093a",
+      "name": "Check pending",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "136c22ab-7b7d-4faa-8447-eedaeb0e770f",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "85326e14-f161-48d5-8c06-8284308fb7d5",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { deleted: false, error: 'Nothing confirmed is pending. Use find first and ask the user to confirm.' } }];"
+      },
+      "id": "5ca91a04-c282-4086-86f0-76700602c128",
+      "name": "Refuse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "transactions"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "txn_id",
+              "lookupValue": "={{ $('Start').first().json.txn_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e3f0ef1-d34d-4b67-abe9-c84e4ebe62a9",
+      "name": "Get target row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        340
+      ],
+      "notes": "Select your credential, document and the 'transactions' tab after import"
+    },
+    {
+      "parameters": {
+        "jsCode": "// several rows can share one txn_id (exact repeats): delete only the last copy\nconst rows = $input.all().map(i => i.json);\nconst last = rows.reduce((a, b) => (Number(b.row_number) > Number(a.row_number) ? b : a));\nreturn [{ json: last }];"
+      },
+      "id": "f7f8a13a-e8bc-4139-8b58-2a895dcf2986",
+      "name": "Pick one copy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = { ...$('Pick one copy').first().json };\ndelete r.row_number;\nr.deleted_at = new Date().toISOString();\nreturn [{ json: r }];"
+      },
+      "id": "e02a8204-34da-4487-9b03-b57934467bdc",
+      "name": "Prepare deleted row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "deleted"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "34e54bfd-b707-4553-9600-65d5104d1caf",
+      "name": "Copy to deleted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        340
+      ],
+      "notes": "Select your credential, document and the 'deleted' tab after import"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "transactions"
+        },
+        "toDelete": "rows",
+        "startIndex": "={{ $('Pick one copy').first().json.row_number }}",
+        "numberToDelete": 1
+      },
+      "id": "d67dc8ec-d140-4322-a1a8-5b21df04f988",
+      "name": "Delete row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        340
+      ],
+      "notes": "Select your credential, document and the 'transactions' tab after import"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "pending_delete"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $('Start').first().json.session_id }}",
+            "txn_id": "CLEARED",
+            "created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "session_id"
+          ],
+          "schema": [
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "txn_id",
+              "displayName": "txn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d18eea0-03e4-44e8-a98d-c6052924f8fe",
+      "name": "Clear pending",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2200,
+        340
+      ],
+      "notes": "Select your credential, document and the 'pending_delete' tab after import"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Pick one copy').first().json;\nreturn [{ json: { deleted: true, entry: { txn_id: r.txn_id, date: r.date, amount: r.amount, category: r.category, merchant: r.merchant, note: r.note } } }];"
+      },
+      "id": "5629e105-76ac-4c62-94a5-2da58aad2668",
+      "name": "Return deleted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Is find?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is find?": {
+      "main": [
+        [
+          {
+            "node": "Read all transactions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read all transactions": {
+      "main": [
+        [
+          {
+            "node": "Find matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find matches": {
+      "main": [
+        [
+          {
+            "node": "Exactly one?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exactly one?": {
+      "main": [
+        [
+          {
+            "node": "Save pending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return find result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save pending": {
+      "main": [
+        [
+          {
+            "node": "Return find result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read pending": {
+      "main": [
+        [
+          {
+            "node": "Check pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check pending": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Get target row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get target row": {
+      "main": [
+        [
+          {
+            "node": "Pick one copy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick one copy": {
+      "main": [
+        [
+          {
+            "node": "Prepare deleted row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare deleted row": {
+      "main": [
+        [
+          {
+            "node": "Copy to deleted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy to deleted": {
+      "main": [
+        [
+          {
+            "node": "Delete row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete row": {
+      "main": [
+        [
+          {
+            "node": "Clear pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear pending": {
+      "main": [
+        [
+          {
+            "node": "Return deleted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Singapore"
+  },
+  "pinData": {}
+}
