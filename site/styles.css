@@ -131,31 +131,6 @@ a { color: var(--teal); text-underline-offset: 2px; }
 .brand { display: flex; flex-direction: column; }
 .brand-name { font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; }
 .brand-sub { font-size: .825rem; color: var(--text-muted); }
-.header-tools { display: flex; align-items: center; gap: .75rem; }
-
-.status {
-  display: inline-flex; align-items: center; gap: .45rem;
-  font-size: .875rem; color: var(--text-muted);
-  padding: .3rem .65rem; border: 1px solid var(--border); border-radius: 999px;
-  white-space: nowrap;
-}
-.status-dot { width: .65rem; height: .65rem; border-radius: 50%; background: #8a969e; flex: none; }
-.status[data-state="online"] .status-dot { background: #1f9d55; }
-.status[data-state="slow"] .status-dot { background: #e0a100; }
-.status[data-state="offline"] .status-dot { background: #d93025; }
-.status[data-state="checking"] .status-dot { background: var(--teal); animation: pulse 1s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
-
-.icon-btn {
-  display: inline-grid; place-items: center;
-  width: 40px; height: 40px; border-radius: 10px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  cursor: pointer;
-}
-.icon-btn:hover { background: var(--surface-2); }
-.icon-moon { display: none; }
-:root[data-theme="dark"] .icon-sun { display: none; }
-:root[data-theme="dark"] .icon-moon { display: block; }
 
 /* ---------------------------------------------------------------- chat panel */
 
@@ -334,20 +309,12 @@ details summary { cursor: pointer; font-size: .875rem; color: var(--text-muted);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.demo > summary {
-  list-style: none; cursor: pointer;
+.demo-head {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1rem;
   padding: 1rem 1.25rem;
 }
-.demo > summary::-webkit-details-marker { display: none; }
-.demo > summary::before {
-  content: ""; align-self: center; width: .55rem; height: .55rem; flex: none;
-  border-right: 2px solid var(--text-muted); border-bottom: 2px solid var(--text-muted);
-  transform: rotate(-45deg); transition: transform .15s;
-}
-.demo[open] > summary::before { transform: rotate(45deg); }
-.demo > summary h2 { margin: 0; font-size: 1.25rem; }
-.summary-hint { font-size: .875rem; color: var(--text-muted); }
+.demo-head h2 { margin: 0; font-size: 1.25rem; }
+.demo-hint { font-size: .875rem; color: var(--text-muted); }
 .demo-body { padding: 0 1.25rem 1.25rem; display: grid; gap: 1rem; }
 .demo-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .card { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem; background: var(--bg); }
@@ -479,11 +446,7 @@ details summary { cursor: pointer; font-size: .875rem; color: var(--text-muted);
   .wrap { padding: 0 .9rem; }
   .brand-sub { display: none; }
   .brand-name { font-size: 1rem; white-space: nowrap; }
-  .header-inner { gap: .5rem; min-height: 52px; }
-  .header-tools { gap: .4rem; }
-  .status { font-size: .8rem; }
-  .icon-btn { width: 36px; height: 36px; }
-  .status { padding: .25rem .5rem; }
+  .header-inner { min-height: 52px; }
   .direct-form { flex-direction: column; }
   .hub-row { flex-direction: column; }
   .branch { width: 0; height: 1rem; border-top: 0; border-left: 2px dashed var(--text-muted); }
@@ -492,6 +455,137 @@ details summary { cursor: pointer; font-size: .875rem; color: var(--text-muted);
   .h-arrow { transform: rotate(90deg); }
 }
 
+/* ---------------------------------------------------------------- animation (driven by animations.js) */
+
+/* Border Beam, after Magic UI: runs round the chat while a reply is pending */
+.border-beam {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: inherit;
+  border: 3px solid transparent; opacity: 0; transition: opacity .3s;
+  -webkit-mask: linear-gradient(transparent, transparent) padding-box, linear-gradient(#000, #000) border-box;
+  mask: linear-gradient(transparent, transparent) padding-box, linear-gradient(#000, #000) border-box;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.border-beam.is-on { opacity: 1; }
+.border-beam span {
+  position: absolute; width: 180px; aspect-ratio: 1;
+  background: linear-gradient(to left, var(--amber-line), var(--teal), transparent);
+  offset-path: rect(0 auto auto 0 round 180px);
+  animation: beam 4s linear infinite paused;
+}
+.border-beam.is-on span { animation-play-state: running; }
+@keyframes beam { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+/* Magic Card, after Magic UI: a soft light under the pointer, behind the text */
+.spotlight { position: relative; isolation: isolate; }
+.spotlight::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--teal-soft), transparent 75%);
+  opacity: 0; transition: opacity .25s;
+}
+.spotlight:hover::before { opacity: 1; }
+.chip-group-s5.spotlight::before, .team-s5.spotlight::before {
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--amber-soft), transparent 75%);
+}
+
+/* Diagram */
+.packet {
+  position: absolute; left: 50%; top: 0; z-index: 1; width: 10px; height: 10px; margin-left: -5px;
+  border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px var(--teal-soft); opacity: 0;
+}
+.flow .node, .flow .tool { transition: box-shadow .25s; }
+.flow .is-lit { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--teal); }
+.flow .node-s5.is-lit, .flow .tool-s5.is-lit { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--amber); }
+.diagram-toggle { justify-self: end; font-size: .825rem; padding: .3rem .7rem; }
+.diagram-toggle[hidden] { display: none; }
+
+/* "Copied" tick */
+.toast-tick { display: inline-block; width: 1.4rem; height: 1.4rem; margin-right: .5rem; vertical-align: middle; }
+
+/* ---------------------------------------------------------------- drawn background (scenery.js) */
+
+.scenery { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.scenery-grid {
+  position: absolute; inset: -48px 0; opacity: .45;
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 35%, #000); mask-image: radial-gradient(closest-side, transparent 35%, #000);
+}
+.scenery-scene {
+  --shift: 0; position: absolute; inset: 0;
+  background:
+    radial-gradient(50vw 60vh at var(--x1) var(--y1), color-mix(in srgb, var(--stage-1) 60%, transparent), transparent),
+    radial-gradient(50vw 60vh at var(--x2) var(--y2), color-mix(in srgb, var(--stage-2) 55%, transparent), transparent);
+}
+.scenery-scene[hidden] { display: none; }
+.drift {
+  position: absolute; width: calc(var(--size) * 1px * var(--art-scale, 1));
+  transform: translate3d(0, calc(var(--shift) * var(--depth) * 1vh), 0) rotate(calc(var(--tilt) * 1deg + var(--shift) * 40deg));
+}
+.art { display: block; width: 100%; animation: float 10s ease-in-out infinite alternate; --ink: var(--teal); --fill: var(--teal-soft); opacity: .8; }
+.art-amber { --ink: var(--amber); --fill: var(--amber-soft); }
+.art * { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.art .a { fill: var(--surface); }
+.art .b { fill: var(--fill); }
+.art .c { fill: var(--ink); }
+.art .l { fill: none; }
+.art .t { fill: var(--ink); stroke: none; font: 700 27px var(--font); }
+@keyframes float { from { transform: translateY(-9px) rotate(-3deg); } to { transform: translateY(9px) rotate(3deg); } }
+@media (min-width: 1900px) { .scenery { --art-scale: 1.6; } }
+@media (max-width: 900px) { .scenery { --art-scale: .6; } .art { opacity: .5; } }
+/* No side margins here: the first four sections fill the width, so they keep only the colour wash. */
+@media (max-width: 1270px) { .scenery-scene:nth-child(-n + 5) .drift { display: none; } }
+
+/* ---------------------------------------------------------------- one section at a time (scroll-story.js) */
+
+.story { overflow-anchor: none; }
+.story main { overflow-x: clip; }   /* pieces may swing past the edge while a section unfolds */
+.story .site-header { position: sticky; top: 0; z-index: 50; }
+.story main > section {
+  position: sticky; min-height: var(--stage);
+  display: flex; flex-direction: column; justify-content: center;
+  padding-top: 1.5rem; padding-bottom: 1.5rem;
+}
+.story main > .chat-section { padding-top: .75rem; padding-bottom: .75rem; }
+.story .site-footer { position: relative; margin-top: 0; }
+
+/* Objects the sections turn into and out of (morphs.js) */
+.morph-object { position: absolute; left: 0; top: 0; z-index: 3; opacity: 0; pointer-events: none; transform-origin: 0 0; }
+.morph-bubble { width: 150px; height: 92px; border-radius: 34px; background: var(--teal); display: flex; align-items: center; justify-content: center; gap: 12px; }
+.morph-bubble i { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); animation: typing 1s ease-in-out infinite; }
+.morph-bubble i:nth-child(2) { animation-delay: .15s; }
+.morph-bubble i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing { 50% { transform: translateY(-7px); opacity: .6; } }
+.morph-beam { width: 100px; height: 8px; background: var(--teal); box-shadow: 0 0 26px 5px var(--stage-1); }
+.morph-flash { width: 100px; height: 100px; background: var(--teal); }
+.chip-group { position: relative; }
+.chip-group::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: var(--back, 0);
+  border: 6px solid var(--surface); box-shadow: inset 0 0 0 2px var(--teal), 0 0 0 1px var(--border);
+  background: repeating-linear-gradient(45deg, var(--teal) 0 10px, var(--teal-strong) 10px 20px);
+}
+.chip-group-s5::after { box-shadow: inset 0 0 0 2px var(--amber), 0 0 0 1px var(--border); background: repeating-linear-gradient(45deg, var(--amber) 0 10px, var(--amber-line) 10px 20px); }
+.team li { position: relative; }
+.team li::after {
+  content: ""; position: absolute; left: 50%; bottom: 100%; width: 8px; height: 100vh; margin-left: -4px;
+  background: linear-gradient(90deg, var(--teal) 50%, var(--teal-strong) 50%); opacity: var(--strap, 0); pointer-events: none;
+}
+.team .team-s5::after { background: linear-gradient(90deg, var(--amber) 50%, var(--amber-line) 50%); }
+
+.story-nav {
+  position: fixed; right: .6rem; top: 50%; transform: translateY(-50%); z-index: 40;
+  display: grid;
+}
+.story-nav[hidden] { display: none; }
+.story-nav button { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.story-nav button::before {
+  content: ""; width: 9px; height: 9px; border-radius: 999px; background: var(--text-muted); opacity: .5;
+  transition: height .25s, background-color .25s, opacity .25s;
+}
+.story-nav button:hover::before { opacity: 1; }
+.story-nav button[aria-current]::before { height: 22px; background: var(--teal); opacity: 1; }
+@media (max-width: 1270px) { .story-nav { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .border-beam { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

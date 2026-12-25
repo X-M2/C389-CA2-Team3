@@ -6,7 +6,11 @@ C389 CA2 · Team 3 · Scenario S5. A static page (HTML, CSS, vanilla JS) that em
 |---|---|
 | `index.html` | The page and chat panel |
 | `styles.css` | All styling; the widget is themed only through its `--chat--*` variables |
-| `app.js` | Chat set-up, example chips, theme toggle, Demo tools |
+| `app.js` | Chat set-up, example chips, Demo tools |
+| `animations.js` | Decorative animation only; the page works without it |
+| `scroll-story.js` | Shows one section at a time while scrolling. Delete its script tag in `index.html` for an ordinary scrolling page |
+| `scenery.js` | The drawn background (inline SVG, no image files). Delete its script tag in `index.html` for a plain background |
+| `morphs.js` | Turns each section from an object (speech bubble, card deck, monitor…) into its content. Delete its script tag in `index.html` for simple fades |
 | `config.js` | The only settings file: webhook URL, timeout, cold/warm threshold |
 | `origin-test.html` | The "wrong origin" failure test |
 
@@ -61,13 +65,13 @@ Every time the hosted address changes, update Allowed Origins.
 1. Open the page before presenting, on the machine and network you will demo from.
 2. Send one message a few minutes early to warm the agent up.
 3. Tell the audience the first reply after a pause is slow.
-4. Open **Demo tools** and run the five failure cases:
+4. Go to **Demo tools** and run the five failure cases:
    1. Normal question → a reply with a tool used.
    2. Switch the Hub off → send again → the page shows "The agent didn't answer…". Switch it back on.
    3. Open `origin-test.html` by double-clicking it → click "Send “hello”" → it reports REFUSED.
    4. Ask for something no tool does (for example "Book me a flight to Tokyo") → it says it can't.
    5. **Send empty message** and **Send spaces only** → it asks for something to work with.
-5. Click **Check connection** once for the status dot. It is never sent automatically.
+5. Click **Check connection** once and read the result beside it. It is never sent automatically.
 6. Record one **cold** and one **warm** time from the log, then **Copy log** into the report.
 7. Keep a backup screen recording ready.
 
@@ -84,6 +88,7 @@ Every time the hosted address changes, update Allowed Origins.
 
 ## Notes
 
-- The widget itself stores its session id in `localStorage` under `n8n-chat/sessionId`. That is the widget's own behaviour; the page's own code only stores the light/dark choice.
-- The only external hosts are jsDelivr (the widget, and `@paper-design/shaders@0.0.84` for the moving gradient behind the chat) and the webhook in `config.js`. No analytics, cookies, fonts or images.
+- The widget itself stores its session id in `localStorage` under `n8n-chat/sessionId`. That is the widget's own behaviour; the page's own code stores nothing. The page is always dark; for the light colours, change `data-theme` to `light` on the `<html>` line of `index.html`.
+- The only external hosts are jsDelivr (the widget, `@paper-design/shaders@0.0.84` for the moving gradient behind the chat, and `motion@15.0.3`, `animejs@5.1.0` and `lottie-web@5.13.0` for animation) and the webhook in `config.js`. No analytics, cookies, fonts or images.
 - The gradient is decorative: it pauses off-screen and in hidden tabs, stays still under "reduce motion", and falls back to a static CSS gradient without WebGL. To remove it, delete `setupBackdrop();` at the end of `app.js`.
+- `animations.js` uses Motion (scroll reveals, press feedback), Anime.js (the message moving through the diagram) and Lottie (the "Copied" tick). The beam around the chat, shown while a reply is pending, and the light that follows the pointer on cards are rewritten from Magic UI's Border Beam and Magic Card. None of it runs under "reduce motion". To remove it all, delete the `animations.js` script tag in `index.html`.

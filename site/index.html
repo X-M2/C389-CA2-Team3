@@ -1,26 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Finance + Notes Agent · C389 CA2 Team 3</title>
   <meta name="description" content="Chat with the Team 3 personal productivity agent: finance tracker and notes assistant.">
   <meta name="referrer" content="no-referrer">
-  <script>
-    // Apply the saved or system theme before first paint, so there is no flash.
-    (function () {
-      var t = null;
-      try { t = localStorage.getItem('theme'); } catch (e) {}
-      if (t !== 'light' && t !== 'dark') {
-        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-      document.documentElement.setAttribute('data-theme', t);
-    })();
-  </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@n8n/chat@2.5.6/dist/style.css">
-  <link rel="stylesheet" href="styles.css">
-  <script src="config.js"></script>
-  <script type="module" src="app.js"></script>
+  <!-- Change the ?v= number on all of these whenever one of the files changes, so browsers do not mix old and new copies. -->
+  <link rel="stylesheet" href="styles.css?v=9">
+  <script src="config.js?v=9"></script>
+  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="scenery.js?v=9"></script>
+  <script type="module" src="morphs.js?v=9"></script>
+  <script type="module" src="scroll-story.js?v=9"></script>
+  <script type="module" src="animations.js?v=9"></script>
 </head>
 <body>
   <a class="skip-link" href="#chat-section">Skip to chat</a>
@@ -34,16 +28,6 @@
       <div class="brand">
         <span class="brand-name">Finance + Notes Agent</span>
         <span class="brand-sub">C389 CA2 · Team 3 · Scenario S5</span>
-      </div>
-      <div class="header-tools">
-        <span class="status" id="status" data-state="unknown" role="status" aria-live="polite">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span class="status-text" id="status-text">Not checked</span>
-        </span>
-        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark mode" title="Switch theme">
-          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-        </button>
       </div>
     </div>
   </header>
@@ -87,8 +71,8 @@
 
     <!-- 3. Demo tools -->
     <section class="wrap section" aria-labelledby="demo-heading">
-      <details class="demo" id="demo">
-        <summary><h2 id="demo-heading">Demo tools</h2><span class="summary-hint">Direct webhook tests, timing and failure cases</span></summary>
+      <div class="demo" id="demo">
+        <div class="demo-head"><h2 id="demo-heading">Demo tools</h2><span class="demo-hint">Direct webhook tests, timing and failure cases</span></div>
 
         <div class="demo-body">
           <div class="demo-grid">
@@ -110,7 +94,7 @@
 
             <div class="card">
               <h3>Health check</h3>
-              <p class="muted small">Sends one message, “ping”, and updates the status dot in the header. Nothing is sent automatically.</p>
+              <p class="muted small">Sends one message, “ping”, and shows how long the reply took. Nothing is sent automatically.</p>
               <div class="btn-row">
                 <button type="button" class="btn btn-primary" id="health-check">Check connection</button>
               </div>
@@ -146,7 +130,7 @@
             </div>
           </div>
         </div>
-      </details>
+      </div>
     </section>
 
     <!-- 4. How it works -->

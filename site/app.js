@@ -1,4 +1,4 @@
-// Page behaviour: chat set-up, example chips, theme toggle and the Demo tools panel.
+// Page behaviour: chat set-up, example chips and the Demo tools panel.
 // Settings live in config.js only. Nothing here sends a request unless a person sends a message or clicks a button.
 
 const WIDGET_VERSION = '2.5.6';
@@ -29,47 +29,14 @@ function takeTemperature() {
   return cold ? 'cold' : 'warm';
 }
 
-/* ---------------------------------------------------------------- theme */
-
-function setupTheme() {
-  const root = document.documentElement;
-  const btn = $('theme-toggle');
-  const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
-  const label = () => {
-    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    btn.setAttribute('aria-label', `Switch to ${next} mode`);
-    btn.title = `Switch to ${next} mode`;
-  };
-
-  btn.addEventListener('click', () => {
-    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem('theme', next); } catch (e) { /* storage blocked: the choice lasts for this visit */ }
-    label();
-  });
-
-  // Follow the system setting until the person picks one.
-  if (media && media.addEventListener) {
-    media.addEventListener('change', (e) => {
-      let saved = null;
-      try { saved = localStorage.getItem('theme'); } catch (err) { /* ignore */ }
-      if (saved !== 'light' && saved !== 'dark') {
-        root.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-        label();
-      }
-    });
-  }
-  label();
-}
-
 /* ---------------------------------------------------------------- toast and clipboard */
 
 let toastTimer = null;
-function showToast(text) {
+function showToast(text, copied = false) {
   const toast = $('toast');
   toast.textContent = text;
   toast.classList.add('show');
+  window.dispatchEvent(new CustomEvent('page:toast', { detail: { copied } }));   // for animations.js
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
 }
@@ -144,7 +111,7 @@ function setupChips() {
       b.setAttribute('aria-label', `Copy example: ${text}`);
       b.addEventListener('click', async () => {
         const ok = await copyText(text);
-        showToast(ok ? 'Copied – paste it into the chat' : 'Could not copy. Select the text and copy it by hand.');
+        showToast(ok ? 'Copied – paste it into the chat' : 'Could not copy. Select the text and copy it by hand.', ok);
       });
       list.appendChild(b);
     }
@@ -182,9 +149,9 @@ function watchWidgetRequests() {
     if (!sameUrl(input)) return nativeFetch(input, init);
 
     takeTemperature();
+    window.dispatchEvent(new Event('agent:request'));   // for animations.js
     const started = performance.now();
     const slowTimer = setTimeout(() => {
-      setStatus('offline', 'Offline');
       showWidgetError(`No reply after ${Math.round(TIMEOUT_MS / 1000)} s. The request is still open; if a reply arrives it will appear in the chat.`);
     }, TIMEOUT_MS);
 
@@ -192,23 +159,22 @@ function watchWidgetRequests() {
       const res = await nativeFetch(input, init);
       clearTimeout(slowTimer);
       const ms = Math.round(performance.now() - started);
-      let body = '';
-      try { body = await res.clone().text(); } catch (e) { /* ignore */ }
       if (res.ok) {
         hideWidgetError();
-        statusFromReply(true, extractReply(body) !== '', ms);
       } else {
+        let body = '';
+        try { body = await res.clone().text(); } catch (e) { /* ignore */ }
         showWidgetError(`HTTP ${res.status} ${res.statusText} after ${ms} ms\n${body.slice(0, 500)}`);
-        statusFromReply(false, false, ms);
       }
       return res;
     } catch (err) {
       clearTimeout(slowTimer);
-      setStatus('offline', 'Offline');
       showWidgetError(`${err && err.name ? err.name : 'Error'}: ${err && err.message ? err.message : String(err)}\n` +
         'No response reached the page. Common causes: the Hub workflow is off, the URL is wrong, ' +
         `or this page's origin (${location.origin}) is not in the Hub's Allowed Origins.`);
       throw err;
+    } finally {
+      window.dispatchEvent(new Event('agent:settled'));
     }
   };
 }
@@ -445,36 +411,20 @@ function logAsText() {
 
 /* ---------------------------------------------------------------- Demo tools: health check */
 
-// Same rules as the health check, applied to replies the page has already received. Sends nothing extra.
-function statusFromReply(ok, hasReply, ms) {
-  if (!ok || !hasReply) setStatus('offline', 'Offline');
-  else if (ms > SLOW_AFTER_MS) setStatus('slow', 'Slow');
-  else setStatus('online', 'Online');
-}
-
-function setStatus(state, text) {
-  $('status').dataset.state = state;
-  $('status-text').textContent = text;
-}
-
 async function healthCheck() {
   const btn = $('health-check');
   btn.disabled = true;
-  setStatus('checking', 'Checking…');
   $('health-result').textContent = 'Sending “ping”…';
 
   const e = await sendDirect('ping', 'health');
 
   if (e.ok && e.reply !== '') {
     if (e.ms > SLOW_AFTER_MS) {
-      setStatus('slow', 'Slow');
       $('health-result').textContent = `Reply in ${e.ms} ms (${e.temp}). Slow, probably a cold start.`;
     } else {
-      setStatus('online', 'Online');
       $('health-result').textContent = `Reply in ${e.ms} ms (${e.temp}).`;
     }
   } else {
-    setStatus('offline', 'Offline');
     $('health-result').textContent = e.timedOut ? `No reply after ${Math.round(TIMEOUT_MS / 1000)} s` : `${HUMAN_ERROR} (${e.error || 'empty reply'})`;
   }
   btn.disabled = false;
@@ -530,7 +480,7 @@ function setupDemoTools() {
 
   $('copy-log').addEventListener('click', async () => {
     const ok = await copyText(logAsText());
-    showToast(ok ? 'Log copied as plain text' : 'Could not copy the log');
+    showToast(ok ? 'Log copied as plain text' : 'Could not copy the log', ok);
   });
 
   $('clear-log').addEventListener('click', () => {
@@ -620,7 +570,6 @@ window.addEventListener('unhandledrejection', (ev) => {
   console.error('Unhandled promise rejection:', ev.reason);
 });
 
-setupTheme();
 setupChips();
 setupDemoTools();
 setupChat();
