@@ -87,6 +87,15 @@ async function setupMotion() {
     return () => animate(el, { scale: 1 }, { type: 'spring', stiffness: 500, damping: 18 });
   });
 
+  // Tools used: each chip drops out of the chat and springs into the row, one after another.
+  window.addEventListener('agent:tools', () => {
+    if (reduced()) return;
+    all('#tool-row-chips .tool').forEach((chip, i) => {
+      animate(chip, { opacity: [0, 1] }, { duration: 0.15, delay: i * 0.16 });
+      animate(chip, { y: [-34, 0], scale: [0.5, 1] }, { type: 'spring', stiffness: 380, damping: 17, delay: i * 0.16 });
+    });
+  });
+
   // Demo tools: each new log entry slides in.
   new MutationObserver((records) => {
     if (reduced()) return;
@@ -127,9 +136,19 @@ async function setupDiagram() {
   let visible = false;
   let paused = false;
 
+  // After a chat reply, show the routes that message really took before going back to the tour.
+  let asked = [];
+  window.addEventListener('agent:tools', (e) => {
+    asked = e.detail.map((name) => ROUTES.find(([tool]) => tool === name)).filter(Boolean);
+    if (!asked.length || paused) return;
+    if (timeline) { timeline.pause(); dots.forEach((dot) => { dot.style.opacity = 0; }); }
+    clear();
+    timeline = null;
+    sync();
+  });
+
   const play = () => {
-    const [tool, spoke, stores] = ROUTES[next];
-    next = (next + 1) % ROUTES.length;
+    const [tool, spoke, stores] = asked.shift() || ROUTES[next++ % ROUTES.length];
     const stops = [[page], [hub], [find('.tool', tool)], [find('.node-spoke', spoke)], stores.map((s) => find('.node-store', s))];
     clear();
     timeline = createTimeline({ onComplete: () => { if (!paused) play(); } });

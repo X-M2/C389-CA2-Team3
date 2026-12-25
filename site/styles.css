@@ -230,7 +230,7 @@ a { color: var(--teal); text-underline-offset: 2px; }
 @media (max-width: 640px) {
   .chat-section { padding-left: .5rem; padding-right: .5rem; padding-top: .5rem; }
   .chat-stage { padding: 6px; border-radius: 16px; }
-  .chat-shell { height: calc(100svh - 160px); min-height: 380px; border-radius: 12px; }
+  .chat-shell { height: calc(100svh - 215px); min-height: 340px; border-radius: 12px; }
 }
 
 .chat-disabled {
@@ -239,6 +239,19 @@ a { color: var(--teal); text-underline-offset: 2px; }
 }
 .chat-disabled[hidden] { display: none; }
 .chat-disabled-title { font-weight: 600; color: var(--text); font-size: 1.1rem; }
+
+.tool-row {
+  display: flex; align-items: center; gap: .7rem; min-height: 2.3rem;
+  margin: .6rem 0 0; padding: .25rem .8rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  transition: border-color .3s;
+}
+.tool-row[data-state="done"] { border-color: var(--teal); }
+.tool-row-label { flex: none; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.tool-row-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tool-row-note { font-size: .875rem; color: var(--text-muted); }
+.tool-row[data-state="working"] .tool-row-note::after { content: "..."; animation: working 1.2s steps(4, jump-none) infinite; display: inline-block; clip-path: inset(0 100% 0 0); }
+@keyframes working { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 .cold-note {
   margin: .6rem .25rem 0;
@@ -350,6 +363,7 @@ details summary { cursor: pointer; font-size: .875rem; color: var(--text-muted);
 .log-entry { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .6rem .8rem; }
 .log-entry-error { border-color: var(--bad); }
 .log-meta { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; font-size: .8rem; margin-bottom: .3rem; }
+.log-meta .tool { padding: .1rem .45rem; font-size: .75rem; }
 .log-time, .log-ms { font-family: var(--mono); color: var(--text-muted); }
 .log-ms { font-weight: 600; color: var(--text); }
 .badge { padding: .1rem .45rem; border-radius: 999px; font-weight: 600; font-size: .75rem; border: 1px solid currentColor; }
